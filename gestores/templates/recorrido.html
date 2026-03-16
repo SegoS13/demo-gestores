@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+
+{% block title %}Recorrido | Gestores{% endblock %}
+{% block hero_title %}Recorrido diario por gestor{% endblock %}
+{% block hero_text %}Selecciona un gestor y revisa el trayecto seguido durante la fecha elegida, con marcadores de posicion y trazo del recorrido.{% endblock %}
+
+{% block extra_css %}
+.workspace { grid-template-columns: 360px minmax(0, 1fr); }
+.field { display: grid; gap: 8px; }
+.field label { color: #637086; font-size: 0.94rem; }
+.field input { width: 100%; height: 44px; border-radius: 12px; border: 1px solid #d7dfeb; padding: 0 14px; }
+.agents { overflow: auto; display: grid; gap: 12px; max-height: calc(100vh - 360px); }
+.agent-card { border: 1px solid #dce4ef; background: #fbfcff; border-radius: 14px; padding: 14px; display: grid; gap: 10px; cursor: pointer; }
+.agent-card.active { border-color: #6a72f8; box-shadow: inset 0 0 0 1px #6a72f8; }
+.agent-head, .agent-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.agent-name { font-weight: 700; }
+.agent-meta { color: #6a788c; font-size: 0.92rem; }
+.status-badge { padding: 9px 13px; border-radius: 999px; font-size: 0.84rem; font-weight: 700; }
+.status-badge.online { color: #128362; background: #def5eb; }
+.status-badge.offline { color: #c23a34; background: #ffe8e7; }
+#route-map { width: 100%; min-height: 760px; border-radius: 20px; overflow: hidden; border: 1px solid #d8dfeb; position: relative; }
+.map-fallback { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(247,250,255,0.96); color: #526173; }
+.map-fallback.visible { display: flex; }
+.route-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.route-box { border: 1px solid #dde5ef; background: #fbfcff; padding: 12px; }
+.route-box span { color: #6a788c; font-size: 0.84rem; }
+.route-box strong { display: block; margin-top: 5px; }
+@media (max-width: 900px) { .route-summary { grid-template-columns: 1fr; } }
+{% endblock %}
+
+{% block content %}
+<main class="workspace">
+    <aside class="panel">
+        <div>
+            <h3>Seleccion de gestor</h3>
+            <p>Haz clic sobre un gestor para mostrar su recorrido del dia en el mapa.</p>
+        </div>
+        <div class="field">
+            <label for="route-date">Fecha</label>
+            <input id="route-date" type="date" value="2026-03-16">
+        </div>
+        <section class="agents" id="route-agent-list">
+            {% for agent in agents %}
+            <article class="agent-card {% if forloop.first %}active{% endif %}" data-route-agent="{{ agent.id }}">
+                <div class="agent-head">
+                    <div>
+                        <div class="agent-name">{{ agent.name }}</div>
+                        <div class="agent-meta">{{ agent.group }}</div>
+                    </div>
+                    <span class="status-badge {% if agent.gps_active %}online{% else %}offline{% endif %}">{% if agent.gps_active %}GPS activo{% else %}GPS inactivo{% endif %}</span>
+                </div>
+                <div class="agent-line"><span class="agent-meta">{{ agent.supervisor }}</span><strong>{{ agent.current_city }}</strong></div>
+            </article>
+            {% endfor %}
+        </section>
+    </aside>
+    <section class="map-card">
+        <div>
+            <h3>Trayecto por fecha</h3>
+            <p>Visualizacion del recorrido del gestor seleccionado con su ruta diaria y la posicion mas reciente.</p>
+        </div>
+        <div class="route-summary">
+            <div class="route-box"><span>Gestor</span><strong id="route-name">-</strong></div>
+            <div class="route-box"><span>Distancia estimada</span><strong id="route-distance">-</strong></div>
+            <div class="route-box"><span>Visitas del dia</span><strong id="route-visits">-</strong></div>
+            <div class="route-box"><span>Ultima ciudad</span><strong id="route-city">-</strong></div>
+        </div>
+        <div id="route-map">
+            <div class="map-fallback" id="route-fallback">No se pudo cargar Google Maps.</div>
+        </div>
+    </section>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const googleMapsApiKey = document.body.dataset.googleMapsKey;
+const initialAgents = JSON.parse(document.getElementById("initial-agents").textContent);
+const fallbackNode = document.getElementById("route-fallback");
+const agentCards = [...document.querySelectorAll("[data-route-agent]")];
+let selectedAgentId = initialAgents[0]?.id;
+let map;
+let marker;
+let polyline;
+let pointMarkers = [];
+
+function paintSelectedCard() {
+    agentCards.forEach((card) => card.classList.toggle("active", card.dataset.routeAgent === selectedAgentId));
+}
+function estimateDistance(points) {
+    let total = 0;
+    for (let i = 1; i < points.length; i += 1) {
+        const lat = points[i].coordinates.lat - points[i - 1].coordinates.lat;
+        const lng = points[i].coordinates.lng - points[i - 1].coordinates.lng;
+        total += Math.sqrt((lat * lat) + (lng * lng)) * 111;
+    }
+    return `${total.toFixed(1)} km`;
+}
+function renderRoute(agent) {
+    if (!map || !agent) return;
+    const path = agent.route_points.map((point) => point.coordinates);
+    if (polyline) polyline.setMap(null);
+    pointMarkers.forEach((item) => item.setMap(null));
+    pointMarkers = [];
+    polyline = new google.maps.Polyline({
+        path,
+        geodesic: true,
+        strokeColor: "#5a72ff",
+        strokeOpacity: 0.75,
+        strokeWeight: 4,
+        map
+    });
+    path.forEach((position) => {
+        pointMarkers.push(new google.maps.Marker({
+            position,
+            map,
+            icon: { path: google.maps.SymbolPath.CIRCLE, fillColor: "#24395f", fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: 2, scale: 6 }
+        }));
+    });
+    if (!marker) {
+        marker = new google.maps.Marker({
+            position: agent.coordinates,
+            map,
+            icon: { path: google.maps.SymbolPath.CIRCLE, fillColor: "#ef4a46", fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: 2, scale: 10 }
+        });
+    } else {
+        marker.setPosition(agent.coordinates);
+    }
+    map.fitBounds(path.reduce((bounds, point) => bounds.extend(point), new google.maps.LatLngBounds()));
+    document.getElementById("route-name").textContent = agent.name;
+    document.getElementById("route-distance").textContent = estimateDistance(agent.route_points);
+    document.getElementById("route-visits").textContent = `${agent.visits_done}/${agent.visits_goal}`;
+    document.getElementById("route-city").textContent = agent.current_city;
+}
+function initRouteMap() {
+    map = new google.maps.Map(document.getElementById("route-map"), {
+        center: { lat: -1.75, lng: -79.4 },
+        zoom: 7,
+        streetViewControl: false,
+        fullscreenControl: true
+    });
+    renderRoute(initialAgents.find((agent) => agent.id === selectedAgentId));
+}
+agentCards.forEach((card) => {
+    card.addEventListener("click", () => {
+        selectedAgentId = card.dataset.routeAgent;
+        paintSelectedCard();
+        renderRoute(initialAgents.find((agent) => agent.id === selectedAgentId));
+    });
+});
+paintSelectedCard();
+if (googleMapsApiKey) {
+    window.initRouteMap = initRouteMap;
+    const script = document.createElement("script");
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${googleMapsApiKey}&callback=initRouteMap`;
+    script.async = true;
+    script.defer = true;
+    script.onerror = () => fallbackNode.classList.add("visible");
+    document.head.appendChild(script);
+} else {
+    fallbackNode.classList.add("visible");
+}
+</script>
+{% endblock %}

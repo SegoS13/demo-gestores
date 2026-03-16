@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+
+{% block title %}Ubicacion actual | Gestores{% endblock %}
+{% block hero_title %}Seguimiento profesional de gestores de campo{% endblock %}
+{% block hero_text %}Mapa operativo con gestores activos, geomarcas visibles y actualizacion automatica de posiciones.{% endblock %}
+
+{% block extra_css %}
+.workspace { grid-template-columns: 360px minmax(0, 1fr); }
+.field { display: grid; gap: 8px; }
+.field label { color: #637086; font-size: 0.94rem; }
+.field input, .field select { width: 100%; height: 44px; border-radius: 12px; border: 1px solid #d7dfeb; padding: 0 14px; background: #fff; color: #314055; font-size: 0.98rem; }
+.mini-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mini-kpi { border: 1px solid #dde4ef; border-radius: 14px; background: #fff; padding: 14px; }
+.mini-kpi span { color: #6a788c; font-size: 0.9rem; }
+.mini-kpi strong { display: block; margin-top: 8px; font-size: 1.35rem; }
+.agents { overflow: auto; padding-right: 4px; display: grid; gap: 12px; max-height: calc(100vh - 390px); }
+.agent-card { border: 1px solid #dce4ef; background: #fbfcff; border-radius: 14px; padding: 14px; display: grid; gap: 9px; }
+.agent-head, .agent-line, .map-head, .map-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.agent-name { margin: 2px 0 0; font-size: 1rem; font-weight: 700; }
+.agent-meta, .agent-address, .agent-time { color: #6a788c; font-size: 0.92rem; }
+.status-badge { padding: 9px 13px; border-radius: 999px; font-size: 0.84rem; font-weight: 700; }
+.status-badge.online { color: #128362; background: #def5eb; }
+.status-badge.offline { color: #c23a34; background: #ffe8e7; }
+.agent-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.agent-stat { background: #fff; border: 1px solid #e0e7f0; border-radius: 12px; padding: 10px 12px; }
+.agent-stat span { color: #6a788c; font-size: 0.82rem; }
+.agent-stat strong { display: block; margin-top: 5px; }
+.risk-danger { color: #d7443f; font-weight: 700; }
+.risk-safe { color: #16906b; font-weight: 700; }
+.map-tools { flex-wrap: wrap; margin-bottom: 12px; }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag { padding: 8px 12px; border: 1px solid #d7dfeb; background: #fff; color: #3d4d61; }
+.tag.active { background: #e8ecff; color: #4761ed; }
+#map { width: 100%; min-height: 760px; border-radius: 20px; overflow: hidden; border: 1px solid #d8dfeb; position: relative; }
+.map-fallback { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(247,250,255,0.96); color: #526173; text-align: center; padding: 24px; }
+.map-fallback.visible { display: flex; }
+.gm-card { background: #1f2a38; color: #fff; border-radius: 12px; padding: 10px 12px; min-width: 190px; }
+.gm-card strong { display: block; margin-bottom: 4px; }
+.gm-card span { display: block; color: rgba(255,255,255,0.8); font-size: 0.84rem; line-height: 1.4; }
+@media (max-width: 820px) { .mini-kpis, .agent-stats { grid-template-columns: 1fr; } #map { min-height: 500px; } }
+{% endblock %}
+
+{% block content %}
+<main class="workspace">
+    <aside class="panel">
+        <div>
+            <h3>Operacion territorial</h3>
+            <p>Consulta el estado de cada gestor, su avance diario, ubicacion estimada y nivel de riesgo.</p>
+        </div>
+        <div class="field">
+            <label for="search-agent">Buscar gestor</label>
+            <input id="search-agent" type="search" placeholder="Nombre, usuario o ciudad">
+        </div>
+        <div class="field">
+            <label for="filter-supervisor">Supervisor</label>
+            <select id="filter-supervisor">
+                <option value="todos">Todos</option>
+                <option value="Andrea Montalvo">Andrea Montalvo</option>
+                <option value="Carlos Quevedo">Carlos Quevedo</option>
+                <option value="Diana Loor">Diana Loor</option>
+            </select>
+        </div>
+        <div class="field">
+            <label for="filter-status">Estado operativo</label>
+            <select id="filter-status">
+                <option value="todos">Todos</option>
+                <option value="activos">GPS activo</option>
+                <option value="alerta">En alerta</option>
+                <option value="inactivos">GPS inactivo</option>
+            </select>
+        </div>
+        <div class="mini-kpis">
+            <div class="mini-kpi"><span>Total en red</span><strong data-summary="total_agents">{{ summary.total_agents }}</strong></div>
+            <div class="mini-kpi"><span>Alertas abiertas</span><strong data-summary="alert_agents">{{ summary.alert_agents }}</strong></div>
+        </div>
+        <section class="agents">
+            {% for agent in agents %}
+            <article class="agent-card" data-agent-card data-agent-id="{{ agent.id }}" data-supervisor="{{ agent.supervisor }}" data-name="{{ agent.name|lower }}" data-user-code="{{ agent.user_code }}" data-city="{{ agent.current_city|lower }}" data-alert="{{ agent.risk_zone|yesno:'true,false' }}" data-gps="{{ agent.gps_active|yesno:'true,false' }}">
+                <div class="agent-head">
+                    <div>
+                        <div class="agent-meta">Supervisor: <span data-field="supervisor">{{ agent.supervisor }}</span></div>
+                        <div class="agent-name" data-field="name">{{ agent.name }}</div>
+                    </div>
+                    <span class="status-badge {% if agent.gps_active %}online{% else %}offline{% endif %}" data-field="gps-badge">{% if agent.gps_active %}GPS activo{% else %}GPS inactivo{% endif %}</span>
+                </div>
+                <div class="agent-line"><span class="agent-meta" data-field="group">{{ agent.group }}</span><strong data-field="city">{{ agent.current_city }}</strong></div>
+                <div class="agent-stats">
+                    <div class="agent-stat"><span>Usuario</span><strong data-field="user_code">{{ agent.user_code }}</strong></div>
+                    <div class="agent-stat"><span>Velocidad</span><strong><span data-field="speed">{{ agent.speed_kmh }}</span> km/h</strong></div>
+                    <div class="agent-stat"><span>Bateria</span><strong><span data-field="battery">{{ agent.battery }}</span>%</strong></div>
+                    <div class="agent-stat"><span>Visitas</span><strong><span data-field="visits_done">{{ agent.visits_done }}</span>/<span data-field="visits_goal">{{ agent.visits_goal }}</span></strong></div>
+                </div>
+                <div class="agent-time" data-field="last_report">{{ agent.last_report }}</div>
+                <div class="agent-address" data-field="address">{{ agent.address }}</div>
+                <div class="agent-line"><span class="{% if agent.risk_zone %}risk-danger{% else %}risk-safe{% endif %}" data-field="risk">{% if agent.risk_zone %}Zona en observacion{% else %}Ruta segura{% endif %}</span><span data-field="login">{% if agent.logged_in %}Sesion activa{% else %}Sin sesion{% endif %}</span></div>
+            </article>
+            {% endfor %}
+        </section>
+    </aside>
+    <section class="map-card">
+        <div class="map-head">
+            <div>
+                <h3>Mapa de cobertura simulada</h3>
+                <p>Gestores activos, rutas y geomarcas visibles sobre Google Maps.</p>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn-soft" id="set-roadmap" type="button">Mapa</button>
+                <button class="btn-soft" id="set-satellite" type="button">Satelite</button>
+            </div>
+        </div>
+        <div class="map-tools">
+            <div class="tags">
+                <span class="tag active">Zona roja</span>
+                <span class="tag">Zona blanca</span>
+                <span class="tag">Zona estrategica</span>
+                <span class="tag">Zona geografica</span>
+            </div>
+            <button class="btn-soft" id="center-map" type="button">Centrar ruta</button>
+        </div>
+        <div id="map">
+            <div class="map-fallback" id="map-fallback">
+                <div>
+                    <strong>Google Maps no se pudo cargar.</strong>
+                    <div style="margin-top:8px;">Verifica la API key configurada.</div>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const apiUrl = document.body.dataset.apiUrl;
+const googleMapsApiKey = document.body.dataset.googleMapsKey;
+const initialAgents = JSON.parse(document.getElementById("initial-agents").textContent);
+const initialGeomarks = JSON.parse(document.getElementById("initial-geomarks").textContent);
+const cardNodes = [...document.querySelectorAll("[data-agent-card]")];
+const searchInput = document.getElementById("search-agent");
+const supervisorFilter = document.getElementById("filter-supervisor");
+const statusFilter = document.getElementById("filter-status");
+const fallbackNode = document.getElementById("map-fallback");
+let map;
+let openInfoWindow = null;
+const markers = new Map();
+
+function formatTime(isoString) {
+    return new Intl.DateTimeFormat("es-EC", { dateStyle: "medium", timeStyle: "short" }).format(new Date(isoString));
+}
+function updateSummary(summary) {
+    document.querySelectorAll("[data-summary]").forEach((node) => {
+        if (summary[node.dataset.summary] !== undefined) node.textContent = summary[node.dataset.summary];
+    });
+}
+function updateCard(agent) {
+    const card = document.querySelector(`[data-agent-id="${agent.id}"]`);
+    if (!card) return;
+    card.dataset.supervisor = agent.supervisor;
+    card.dataset.name = agent.name.toLowerCase();
+    card.dataset.userCode = agent.user_code;
+    card.dataset.city = agent.current_city.toLowerCase();
+    card.dataset.alert = String(agent.risk_zone);
+    card.dataset.gps = String(agent.gps_active);
+    card.querySelector('[data-field="name"]').textContent = agent.name;
+    card.querySelector('[data-field="supervisor"]').textContent = agent.supervisor;
+    card.querySelector('[data-field="group"]').textContent = agent.group;
+    card.querySelector('[data-field="city"]').textContent = agent.current_city;
+    card.querySelector('[data-field="user_code"]').textContent = agent.user_code;
+    card.querySelector('[data-field="speed"]').textContent = agent.speed_kmh;
+    card.querySelector('[data-field="battery"]').textContent = agent.battery;
+    card.querySelector('[data-field="visits_done"]').textContent = agent.visits_done;
+    card.querySelector('[data-field="visits_goal"]').textContent = agent.visits_goal;
+    card.querySelector('[data-field="last_report"]').textContent = formatTime(agent.last_report);
+    card.querySelector('[data-field="address"]').textContent = agent.address;
+    card.querySelector('[data-field="login"]').textContent = agent.logged_in ? "Sesion activa" : "Sin sesion";
+    const badge = card.querySelector('[data-field="gps-badge"]');
+    badge.textContent = agent.gps_active ? "GPS activo" : "GPS inactivo";
+    badge.className = `status-badge ${agent.gps_active ? "online" : "offline"}`;
+    const riskNode = card.querySelector('[data-field="risk"]');
+    riskNode.textContent = agent.risk_zone ? "Zona en observacion" : "Ruta segura";
+    riskNode.className = agent.risk_zone ? "risk-danger" : "risk-safe";
+}
+function applyFilters() {
+    const term = searchInput.value.trim().toLowerCase();
+    const supervisor = supervisorFilter.value;
+    const status = statusFilter.value;
+    cardNodes.forEach((card) => {
+        const matchesTerm = !term || card.dataset.name.includes(term) || card.dataset.userCode.includes(term) || card.dataset.city.includes(term);
+        const matchesSupervisor = supervisor === "todos" || card.dataset.supervisor === supervisor;
+        const matchesStatus = status === "todos" || (status === "activos" && card.dataset.gps === "true") || (status === "inactivos" && card.dataset.gps === "false") || (status === "alerta" && card.dataset.alert === "true");
+        card.style.display = matchesTerm && matchesSupervisor && matchesStatus ? "" : "none";
+    });
+}
+function buildInfo(agent) {
+    return `<div class="gm-card"><strong>${agent.name}</strong><span>${agent.group}</span><span>${agent.current_city} | ${agent.speed_kmh} km/h</span><span>${agent.address}</span></div>`;
+}
+function drawGeomarks() {
+    initialGeomarks.forEach((geomark) => {
+        new google.maps.Polygon({
+            paths: geomark.paths,
+            strokeColor: geomark.color,
+            strokeOpacity: 0.85,
+            strokeWeight: 2,
+            fillColor: geomark.color,
+            fillOpacity: 0.16,
+            map
+        });
+    });
+}
+function updateMap(snapshot) {
+    if (!map || !window.google) return;
+    snapshot.agents.forEach((agent) => {
+        const position = agent.coordinates;
+        let marker = markers.get(agent.id);
+        if (!marker) {
+            marker = new google.maps.Marker({
+                position,
+                map,
+                title: agent.name,
+                icon: { path: google.maps.SymbolPath.CIRCLE, fillColor: agent.gps_active ? "#ef4a46" : "#7d8798", fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: 2, scale: 9 }
+            });
+            marker.infoWindow = new google.maps.InfoWindow({ content: buildInfo(agent) });
+            marker.addListener("click", () => {
+                if (openInfoWindow) openInfoWindow.close();
+                marker.infoWindow.setContent(buildInfo(agent));
+                marker.infoWindow.open({ anchor: marker, map });
+                openInfoWindow = marker.infoWindow;
+            });
+            markers.set(agent.id, marker);
+        } else {
+            marker.setPosition(position);
+            marker.setIcon({ path: google.maps.SymbolPath.CIRCLE, fillColor: agent.gps_active ? "#ef4a46" : "#7d8798", fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: 2, scale: 9 });
+            marker.infoWindow.setContent(buildInfo(agent));
+        }
+    });
+}
+function renderSnapshot(snapshot) {
+    snapshot.agents.forEach(updateCard);
+    updateSummary(snapshot.summary);
+    applyFilters();
+    updateMap(snapshot);
+}
+function baseSummary() {
+    return {
+        total_agents: {{ summary.total_agents }},
+        active_agents: {{ summary.active_agents }},
+        moving_agents: {{ summary.moving_agents }},
+        logged_agents: {{ summary.logged_agents }},
+        alert_agents: {{ summary.alert_agents }},
+        coverage_percent: {{ summary.coverage_percent }}
+    };
+}
+async function refreshSnapshot() {
+    try {
+        const response = await fetch(apiUrl);
+        if (!response.ok) return;
+        renderSnapshot(await response.json());
+    } catch (error) {
+        console.error(error);
+    }
+}
+function initDashboardMap() {
+    map = new google.maps.Map(document.getElementById("map"), {
+        center: { lat: -1.75, lng: -79.4 },
+        zoom: 7,
+        mapTypeId: "roadmap",
+        streetViewControl: false,
+        fullscreenControl: true,
+        styles: [{ featureType: "poi", stylers: [{ visibility: "off" }] }, { featureType: "transit", stylers: [{ visibility: "off" }] }]
+    });
+    drawGeomarks();
+    renderSnapshot({ agents: initialAgents, summary: baseSummary() });
+    document.getElementById("center-map").addEventListener("click", () => { map.panTo({ lat: -1.75, lng: -79.4 }); map.setZoom(7); });
+    document.getElementById("set-roadmap").addEventListener("click", () => map.setMapTypeId("roadmap"));
+    document.getElementById("set-satellite").addEventListener("click", () => map.setMapTypeId("satellite"));
+}
+searchInput.addEventListener("input", applyFilters);
+supervisorFilter.addEventListener("change", applyFilters);
+statusFilter.addEventListener("change", applyFilters);
+applyFilters();
+if (googleMapsApiKey) {
+    window.initDashboardMap = initDashboardMap;
+    const script = document.createElement("script");
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${googleMapsApiKey}&callback=initDashboardMap`;
+    script.async = true;
+    script.defer = true;
+    script.onerror = () => fallbackNode.classList.add("visible");
+    document.head.appendChild(script);
+} else {
+    fallbackNode.classList.add("visible");
+    renderSnapshot({ agents: initialAgents, summary: baseSummary() });
+}
+window.setInterval(refreshSnapshot, 5000);
+</script>
+{% endblock %}

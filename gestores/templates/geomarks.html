@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}Geo-Marca | Gestores{% endblock %}
+{% block hero_title %}Creacion de geomarcas sobre el mapa{% endblock %}
+{% block hero_text %}Dibuja poligonos directamente en Google Maps, visualiza las geomarcas actuales y prepara nuevas zonas operativas.{% endblock %}
+
+{% block extra_css %}
+.workspace { grid-template-columns: 340px minmax(0, 1fr); }
+.builder-list { display: grid; gap: 10px; max-height: 420px; overflow: auto; }
+.geomark-card { border: 1px solid #dce4ef; background: #fbfcff; border-radius: 14px; padding: 14px; }
+.geomark-card strong { display: block; margin-bottom: 6px; }
+.geomark-card span { display: block; color: #6a788c; font-size: 0.92rem; }
+#geomark-map { width: 100%; min-height: 760px; border-radius: 20px; overflow: hidden; border: 1px solid #d8dfeb; position: relative; }
+.point-list { margin: 0; padding-left: 18px; color: #6a788c; }
+.field { display: grid; gap: 8px; }
+.field input, .field select { width: 100%; height: 44px; border-radius: 12px; border: 1px solid #d7dfeb; padding: 0 14px; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.map-fallback { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(247,250,255,0.96); color: #526173; text-align: center; padding: 24px; }
+.map-fallback.visible { display: flex; }
+{% endblock %}
+
+{% block content %}
+<main class="workspace">
+    <aside class="panel">
+        <div>
+            <h3>Nueva geomarca</h3>
+            <p>Haz clic en el mapa para agregar puntos. Cuando cierres el poligono, podras guardar la nueva zona.</p>
+        </div>
+        <div class="field">
+            <label for="geomark-name">Nombre</label>
+            <input id="geomark-name" type="text" placeholder="Ej. Zona visita norte">
+        </div>
+        <div class="field">
+            <label for="geomark-type">Tipo</label>
+            <select id="geomark-type">
+                <option>Riesgo</option>
+                <option>Cobertura</option>
+                <option>Estrategica</option>
+            </select>
+        </div>
+        <div class="actions">
+            <button class="btn-primary" id="save-geomark" type="button">Guardar geomarca</button>
+            <button class="btn-soft" id="undo-point" type="button">Deshacer punto</button>
+            <button class="btn-soft" id="clear-polygon" type="button">Limpiar</button>
+        </div>
+        <div>
+            <h3 style="margin-bottom:8px;">Puntos actuales</h3>
+            <ol class="point-list" id="point-list"></ol>
+        </div>
+        <div>
+            <h3 style="margin-bottom:8px;">Geomarcas existentes</h3>
+            <div class="builder-list" id="geomark-list">
+                {% for geomark in geomarks %}
+                <article class="geomark-card">
+                    <strong>{{ geomark.name }}</strong>
+                    <span>{{ geomark.type }}</span>
+                    <span>{{ geomark.paths|length }} puntos definidos</span>
+                </article>
+                {% endfor %}
+            </div>
+        </div>
+    </aside>
+    <section class="map-card">
+        <div>
+            <h3>Editor de geomarcas</h3>
+            <p>Visualiza poligonos actuales y crea nuevas zonas operativas usando el mismo mapa de trabajo.</p>
+        </div>
+        <div id="geomark-map">
+            <div class="map-fallback" id="geomark-fallback">Configura Google Maps para usar el editor visual.</div>
+        </div>
+    </section>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const googleMapsApiKey = document.body.dataset.googleMapsKey;
+const geomarks = JSON.parse(document.getElementById("initial-geomarks").textContent);
+const fallbackNode = document.getElementById("geomark-fallback");
+const pointList = document.getElementById("point-list");
+const geomarkList = document.getElementById("geomark-list");
+const currentPoints = [];
+let map;
+let draftPolygon;
+
+function renderPointList() {
+    pointList.innerHTML = currentPoints.map((point) => `<li>${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}</li>`).join("");
+}
+function drawExistingGeomarks() {
+    geomarks.forEach((geomark) => {
+        new google.maps.Polygon({
+            paths: geomark.paths,
+            strokeColor: geomark.color,
+            strokeOpacity: 0.85,
+            strokeWeight: 2,
+            fillColor: geomark.color,
+            fillOpacity: 0.16,
+            map
+        });
+    });
+}
+function redrawDraft() {
+    if (draftPolygon) draftPolygon.setMap(null);
+    if (!currentPoints.length) return;
+    draftPolygon = new google.maps.Polygon({
+        paths: currentPoints,
+        strokeColor: "#5a72ff",
+        strokeOpacity: 1,
+        strokeWeight: 2,
+        fillColor: "#5a72ff",
+        fillOpacity: 0.18,
+        map
+    });
+}
+function appendGeomarkCard(name, type, points) {
+    const node = document.createElement("article");
+    node.className = "geomark-card";
+    node.innerHTML = `<strong>${name}</strong><span>${type}</span><span>${points.length} puntos definidos</span>`;
+    geomarkList.prepend(node);
+}
+function initGeomarkMap() {
+    map = new google.maps.Map(document.getElementById("geomark-map"), {
+        center: { lat: -1.75, lng: -79.4 },
+        zoom: 7,
+        streetViewControl: false,
+        fullscreenControl: true
+    });
+    drawExistingGeomarks();
+    map.addListener("click", (event) => {
+        currentPoints.push({ lat: event.latLng.lat(), lng: event.latLng.lng() });
+        renderPointList();
+        redrawDraft();
+    });
+}
+document.getElementById("undo-point").addEventListener("click", () => {
+    currentPoints.pop();
+    renderPointList();
+    redrawDraft();
+});
+document.getElementById("clear-polygon").addEventListener("click", () => {
+    currentPoints.length = 0;
+    renderPointList();
+    redrawDraft();
+});
+document.getElementById("save-geomark").addEventListener("click", () => {
+    const name = document.getElementById("geomark-name").value.trim() || "Geomarca nueva";
+    const type = document.getElementById("geomark-type").value;
+    if (currentPoints.length < 3) return;
+    appendGeomarkCard(name, type, currentPoints);
+    currentPoints.length = 0;
+    document.getElementById("geomark-name").value = "";
+    renderPointList();
+    redrawDraft();
+});
+if (googleMapsApiKey) {
+    window.initGeomarkMap = initGeomarkMap;
+    const script = document.createElement("script");
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${googleMapsApiKey}&callback=initGeomarkMap`;
+    script.async = true;
+    script.defer = true;
+    script.onerror = () => fallbackNode.classList.add("visible");
+    document.head.appendChild(script);
+} else {
+    fallbackNode.classList.add("visible");
+}
+</script>
+{% endblock %}

@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | Gestores{% endblock %}
+{% block hero_title %}Resumen ejecutivo del equipo de campo{% endblock %}
+{% block hero_text %}Indicadores comerciales, cumplimiento operativo, recuperacion de cartera y visibilidad territorial del equipo de gestores.{% endblock %}
+
+{% block extra_css %}
+.workspace { grid-template-columns: 1fr; }
+.top-metrics, .secondary-metrics, .bottom-grid, .supervisor-grid { display: grid; gap: 16px; }
+.top-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.secondary-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 16px; }
+.bottom-grid { grid-template-columns: 1.2fr 1fr; margin-top: 16px; }
+.supervisor-grid { grid-template-columns: 1fr 1fr; margin-top: 16px; }
+.metric-card, .panel-card { background: #fff; border: 1px solid #dde5ef; box-shadow: var(--shadow); padding: 18px; }
+.metric-card span, .soft-label, .tiny-note { color: #6a788c; }
+.metric-card strong { display: block; margin-top: 8px; font-size: 1.9rem; }
+.metric-card small { display: block; margin-top: 8px; color: #4f7a62; font-weight: 600; }
+.panel-card h3 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 1.12rem; }
+.bars { display: flex; align-items: end; gap: 12px; height: 240px; margin-top: 18px; }
+.bar-col { flex: 1; display: grid; justify-items: center; gap: 10px; }
+.bar { width: 100%; max-width: 48px; border-radius: 16px 16px 0 0; background: linear-gradient(180deg, #7180ff, #405fcb); }
+.line-area { margin-top: 18px; height: 240px; border-left: 1px solid #dde5ef; border-bottom: 1px solid #dde5ef; position: relative; }
+.line-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.list { display: grid; gap: 12px; margin-top: 18px; }
+.list-row { display: grid; gap: 6px; border: 1px solid #e3e8f0; padding: 14px; background: #fbfcff; }
+.list-top, .table-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.alert { border-left: 4px solid #5a72ff; }
+.alert.high { border-left-color: #e14b45; }
+.alert.medium { border-left-color: #e5a12c; }
+.alert.low { border-left-color: #28b67a; }
+.pill-mini { display: inline-flex; padding: 6px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; }
+.pill-mini.good { background: #def5eb; color: #128362; }
+.pill-mini.warn { background: #fff1df; color: #c67a18; }
+.pill-mini.bad { background: #ffe8e7; color: #c23a34; }
+.supervisor-card { border: 1px solid #e1e7f0; background: #fbfcff; padding: 16px; display: grid; gap: 10px; }
+.supervisor-card strong { font-size: 1.06rem; }
+.mini-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.mini-stat { background: #fff; border: 1px solid #e0e7f0; padding: 10px; }
+.mini-stat span { color: #6a788c; font-size: 0.8rem; }
+.mini-stat strong { display: block; margin-top: 5px; }
+.city-table { margin-top: 16px; display: grid; gap: 10px; }
+.table-row { border: 1px solid #e1e7f0; background: #fbfcff; padding: 12px 14px; }
+#mini-map { width: 100%; min-height: 420px; border-radius: 20px; overflow: hidden; border: 1px solid #d8dfeb; position: relative; margin-top: 16px; }
+.map-fallback { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(247,250,255,0.96); color: #526173; }
+.map-fallback.visible { display: flex; }
+@media (max-width: 1200px) {
+    .top-metrics, .secondary-metrics, .bottom-grid, .supervisor-grid, .mini-stats { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 820px) {
+    .top-metrics, .secondary-metrics, .bottom-grid, .supervisor-grid, .mini-stats { grid-template-columns: 1fr; }
+}
+{% endblock %}
+
+{% block content %}
+<main class="workspace">
+    <section class="map-card">
+        <div class="top-metrics">
+            <article class="metric-card">
+                <span>Visitas esta semana</span>
+                <strong>{{ dashboard_metrics.weekly_visits }}</strong>
+                <small>{{ dashboard_metrics.clients_visited }} clientes atendidos</small>
+            </article>
+            <article class="metric-card">
+                <span>Meta semanal</span>
+                <strong>{{ dashboard_metrics.weekly_goal }}</strong>
+                <small>{{ summary.coverage_percent }}% de cobertura activa</small>
+            </article>
+            <article class="metric-card">
+                <span>Kilometros recorridos</span>
+                <strong>{{ dashboard_metrics.km_week }}</strong>
+                <small>Promedio por gestor en campo</small>
+            </article>
+            <article class="metric-card">
+                <span>Cartera gestionada</span>
+                <strong>${{ dashboard_metrics.portfolio_balance }}</strong>
+                <small>{{ dashboard_metrics.collection_effectiveness }}% efectividad</small>
+            </article>
+            <article class="metric-card">
+                <span>Promesas de pago</span>
+                <strong>{{ dashboard_metrics.promises_to_pay }}</strong>
+                <small>{{ dashboard_metrics.effective_contacts }} contactos efectivos</small>
+            </article>
+        </div>
+
+        <div class="secondary-metrics">
+            <article class="metric-card"><span>Bateria promedio</span><strong>{{ dashboard_metrics.avg_battery }}%</strong></article>
+            <article class="metric-card"><span>Tiempo medio por visita</span><strong>{{ dashboard_metrics.avg_visit_time }} min</strong></article>
+            <article class="metric-card"><span>Clientes programados</span><strong>{{ dashboard_metrics.clients_scheduled }}</strong></article>
+            <article class="metric-card"><span>Geomarcas activas</span><strong>{{ dashboard_metrics.new_geomarks }}</strong></article>
+        </div>
+
+        <div class="bottom-grid">
+            <article class="panel-card">
+                <h3>Visitas por dia</h3>
+                <div class="tiny-note">Comportamiento semanal del equipo de campo.</div>
+                <div class="bars">
+                    {% for value in dashboard_metrics.weekly_series %}
+                    <div class="bar-col">
+                        <div class="bar" style="height: {{ value }}%;"></div>
+                        <span>{{ value }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </article>
+
+            <article class="panel-card">
+                <h3>Alertas operativas</h3>
+                <div class="tiny-note">Eventos que requieren seguimiento inmediato.</div>
+                <div class="list">
+                    {% for alert in dashboard_metrics.alerts %}
+                    <div class="list-row alert {{ alert.level }}">
+                        <div class="list-top">
+                            <strong>{{ alert.title }}</strong>
+                            <span class="pill-mini {% if alert.level == 'high' %}bad{% elif alert.level == 'medium' %}warn{% else %}good{% endif %}">
+                                {{ alert.level }}
+                            </span>
+                        </div>
+                        <div class="soft-label">{{ alert.detail }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </article>
+        </div>
+
+        <div class="supervisor-grid">
+            <article class="panel-card">
+                <h3>Productividad por supervisor</h3>
+                <div class="list">
+                    {% for row in dashboard_metrics.supervisors %}
+                    <div class="supervisor-card">
+                        <strong>{{ row.name }}</strong>
+                        <div class="mini-stats">
+                            <div class="mini-stat"><span>Activos</span><strong>{{ row.active_agents }}</strong></div>
+                            <div class="mini-stat"><span>Visitas</span><strong>{{ row.weekly_visits }}</strong></div>
+                            <div class="mini-stat"><span>Recuperacion</span><strong>{{ row.recovery_rate }}%</strong></div>
+                            <div class="mini-stat"><span>Velocidad</span><strong>{{ row.avg_speed }} km/h</strong></div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </article>
+
+            <article class="panel-card">
+                <h3>Cobertura por ciudad</h3>
+                <div class="city-table">
+                    {% for row in dashboard_metrics.cities %}
+                    <div class="table-row">
+                        <strong>{{ row.city }}</strong>
+                        <span>Programadas: {{ row.scheduled }}</span>
+                        <span>Visitadas: {{ row.visited }}</span>
+                        <span>Pendientes: {{ row.pending }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </article>
+        </div>
+
+        <article class="panel-card" style="margin-top:16px;">
+            <h3>Mapa operativo</h3>
+            <div class="tiny-note">Solo puntos de ubicacion actual del equipo en campo.</div>
+            <div id="mini-map">
+                <div class="map-fallback" id="mini-map-fallback">No se pudo cargar Google Maps.</div>
+            </div>
+        </article>
+    </section>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const googleMapsApiKey = document.body.dataset.googleMapsKey;
+const initialAgents = JSON.parse(document.getElementById("initial-agents").textContent);
+const apiUrl = document.body.dataset.apiUrl;
+const fallbackNode = document.getElementById("mini-map-fallback");
+let map;
+const markers = new Map();
+
+function updateSummary(summary) {
+    document.querySelectorAll("[data-summary]").forEach((node) => {
+        if (summary[node.dataset.summary] !== undefined) node.textContent = summary[node.dataset.summary];
+    });
+}
+
+function updateMap(snapshot) {
+    if (!map || !window.google) return;
+    snapshot.agents.forEach((agent) => {
+        let marker = markers.get(agent.id);
+        if (!marker) {
+            marker = new google.maps.Marker({
+                position: agent.coordinates,
+                map,
+                title: agent.name,
+                icon: { path: google.maps.SymbolPath.CIRCLE, fillColor: agent.gps_active ? "#ef4a46" : "#7d8798", fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: 2, scale: 9 }
+            });
+            markers.set(agent.id, marker);
+        } else {
+            marker.setPosition(agent.coordinates);
+            marker.setIcon({ path: google.maps.SymbolPath.CIRCLE, fillColor: agent.gps_active ? "#ef4a46" : "#7d8798", fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: 2, scale: 9 });
+        }
+    });
+}
+
+async function refreshSnapshot() {
+    try {
+        const response = await fetch(apiUrl);
+        if (!response.ok) return;
+        const snapshot = await response.json();
+        updateSummary(snapshot.summary);
+        updateMap(snapshot);
+    } catch (error) {
+        console.error(error);
+    }
+}
+
+function initMiniMap() {
+    map = new google.maps.Map(document.getElementById("mini-map"), {
+        center: { lat: -1.75, lng: -79.4 },
+        zoom: 7,
+        streetViewControl: false,
+        fullscreenControl: false,
+        mapTypeControl: false
+    });
+    updateMap({ agents: initialAgents });
+}
+
+if (googleMapsApiKey) {
+    window.initMiniMap = initMiniMap;
+    const script = document.createElement("script");
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${googleMapsApiKey}&callback=initMiniMap`;
+    script.async = true;
+    script.defer = true;
+    script.onerror = () => fallbackNode.classList.add("visible");
+    document.head.appendChild(script);
+} else {
+    fallbackNode.classList.add("visible");
+}
+
+window.setInterval(refreshSnapshot, 5000);
+</script>
+{% endblock %}

@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Gestores Field Control{% endblock %}</title>
+    <style>
+        :root {
+            --bg: #f3f5f9;
+            --surface: #ffffff;
+            --surface-soft: #fbfcff;
+            --line: #dde5ef;
+            --text: #293548;
+            --muted: #6a788c;
+            --primary: #6a72f8;
+            --primary-soft: #e8ebff;
+            --success: #1da876;
+            --success-soft: #def5eb;
+            --danger: #ea4b46;
+            --danger-soft: #ffe8e7;
+            --shadow: 0 18px 42px rgba(27, 44, 73, 0.08);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            color: var(--text);
+            background:
+                radial-gradient(circle at left top, rgba(152, 177, 255, 0.35), transparent 26%),
+                radial-gradient(circle at right top, rgba(183, 227, 221, 0.45), transparent 22%),
+                var(--bg);
+        }
+
+        a { color: inherit; text-decoration: none; }
+
+        .app-shell { width: 100%; padding: 18px 16px 22px; }
+
+        .topbar,
+        .hero,
+        .workspace,
+        .site-footer {
+            width: 100%;
+        }
+
+        .topbar,
+        .hero,
+        .panel,
+        .map-card,
+        .site-footer {
+            background: var(--surface);
+            border: 1px solid var(--line);
+            box-shadow: var(--shadow);
+        }
+
+        .topbar {
+            padding: 18px 28px;
+            display: grid;
+            grid-template-columns: 300px minmax(0, 1fr) auto;
+            gap: 18px;
+            align-items: center;
+        }
+
+        .brand { display: flex; align-items: center; gap: 14px; }
+
+        .brand-mark {
+            width: 42px;
+            height: 42px;
+            border-radius: 14px;
+            background: linear-gradient(180deg, #6a72f8, #5072d7);
+            color: #fff;
+            display: grid;
+            place-items: center;
+            font-weight: 700;
+            font-size: 1.7rem;
+        }
+
+        .brand-text h1 {
+            margin: 0;
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: 1.55rem;
+            line-height: 1.04;
+        }
+
+        .brand-text p {
+            margin: 6px 0 0;
+            color: var(--muted);
+            font-size: 0.96rem;
+        }
+
+        .nav {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .nav-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 15px;
+            border-radius: 16px;
+            color: #425166;
+            font-size: 0.97rem;
+        }
+
+        .nav-link.active {
+            background: var(--primary-soft);
+            color: #5569f1;
+        }
+
+        .nav-dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 6px;
+            background: currentColor;
+            opacity: 0.18;
+        }
+
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .pill,
+        .btn-primary,
+        .btn-soft,
+        .tag {
+            border-radius: 16px;
+            font-size: 0.95rem;
+        }
+
+        .pill {
+            padding: 10px 16px;
+            background: var(--success-soft);
+            color: #147857;
+            font-weight: 700;
+        }
+
+        .btn-primary,
+        .btn-soft {
+            border: 1px solid transparent;
+            padding: 11px 16px;
+            background: transparent;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-primary {
+            background: #3d61cd;
+            color: #fff;
+        }
+
+        .btn-soft {
+            background: #fff;
+            border-color: #d7dfeb;
+            color: #415167;
+        }
+
+        .hero {
+            margin-top: 18px;
+            padding: 26px;
+            color: #f4f8ff;
+            background: linear-gradient(135deg, #253b5f 0%, #2b5ba7 100%);
+            display: grid;
+            grid-template-columns: minmax(0, 1.45fr) 540px;
+            gap: 22px;
+        }
+
+        .hero h2 {
+            margin: 8px 0 12px;
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: clamp(2rem, 2.7vw, 3.5rem);
+            line-height: 1.02;
+        }
+
+        .hero p {
+            margin: 0;
+            color: rgba(244, 248, 255, 0.86);
+            line-height: 1.55;
+        }
+
+        .hero-kpis {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .kpi {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 18px;
+            padding: 16px;
+        }
+
+        .kpi-title { color: rgba(238, 244, 255, 0.88); font-size: 0.92rem; }
+        .kpi strong { display: block; margin-top: 8px; font-size: 1.1rem; }
+
+        .workspace {
+            margin-top: 18px;
+            display: grid;
+            grid-template-columns: 360px minmax(0, 1fr);
+            gap: 18px;
+            align-items: start;
+        }
+
+        .panel,
+        .map-card {
+            padding: 18px;
+        }
+
+        .panel h3,
+        .map-card h3 {
+            margin: 0;
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: 1.15rem;
+        }
+
+        .panel p,
+        .map-card p {
+            margin: 6px 0 0;
+            color: var(--muted);
+            line-height: 1.45;
+        }
+
+        .site-footer {
+            margin-top: 18px;
+            padding: 16px 24px;
+            color: #5f6f83;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        @media (max-width: 1200px) {
+            .topbar,
+            .hero,
+            .workspace {
+                grid-template-columns: 1fr;
+            }
+
+            .nav { justify-content: flex-start; }
+        }
+
+        @media (max-width: 820px) {
+            .app-shell { padding: 12px; }
+            .topbar,
+            .hero,
+            .panel,
+            .map-card {
+                padding: 16px;
+            }
+
+            .hero-kpis { grid-template-columns: 1fr; }
+            .site-footer { flex-direction: column; align-items: flex-start; }
+        }
+
+        {% block extra_css %}{% endblock %}
+    </style>
+</head>
+<body data-api-url="{{ api_url }}" data-google-maps-key="{{ google_maps_api_key|default:'' }}">
+    <div class="app-shell">
+        <header class="topbar">
+            <div class="brand">
+                <div class="brand-mark">G</div>
+                <div class="brand-text">
+                    <h1>Gestores Field<br>Control</h1>
+                    <p>Monitoreo operativo de gestores de campo.</p>
+                </div>
+            </div>
+
+            <nav class="nav" aria-label="Principal">
+                <a class="nav-link {% if active_nav == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}"><span class="nav-dot"></span>Ubicacion actual</a>
+                <a class="nav-link {% if active_nav == 'geomarks' %}active{% endif %}" href="{% url 'geomarks' %}"><span class="nav-dot"></span>Geo-Marca</a>
+                <a class="nav-link {% if active_nav == 'gestores' %}active{% endif %}" href="{% url 'gestores-info' %}"><span class="nav-dot"></span>Info gestores</a>
+                <a class="nav-link" href="{% url 'dashboard' %}"><span class="nav-dot"></span>Planificacion</a>
+                <a class="nav-link {% if active_nav == 'metrics' %}active{% endif %}" href="{% url 'metrics-dashboard' %}"><span class="nav-dot"></span>Dashboard</a>
+                <a class="nav-link {% if active_nav == 'clientes' %}active{% endif %}" href="{% url 'clients' %}"><span class="nav-dot"></span>Clientes</a>
+                <a class="nav-link {% if active_nav == 'recorrido' %}active{% endif %}" href="{% url 'recorrido' %}"><span class="nav-dot"></span>Recorrido</a>
+            </nav>
+
+            <div class="topbar-actions">
+                <span class="pill">Simulacion activa</span>
+                <button class="btn-primary" type="button">Exportar reporte</button>
+            </div>
+        </header>
+
+        <section class="hero">
+            <div>
+                <span>Centro de monitoreo</span>
+                <h2>{% block hero_title %}Gestores en tiempo real{% endblock %}</h2>
+                <p>{% block hero_text %}Control visual, rutas activas y lectura operativa del equipo de campo.{% endblock %}</p>
+            </div>
+            <div class="hero-kpis">
+                <article class="kpi">
+                    <div class="kpi-title">Gestores activos</div>
+                    <strong data-summary="active_agents">{{ summary.active_agents }}</strong>
+                </article>
+                <article class="kpi">
+                    <div class="kpi-title">En movimiento</div>
+                    <strong data-summary="moving_agents">{{ summary.moving_agents }}</strong>
+                </article>
+                <article class="kpi">
+                    <div class="kpi-title">Con sesion iniciada</div>
+                    <strong data-summary="logged_agents">{{ summary.logged_agents }}</strong>
+                </article>
+                <article class="kpi">
+                    <div class="kpi-title">Cobertura operativa</div>
+                    <strong><span data-summary="coverage_percent">{{ summary.coverage_percent }}</span>%</strong>
+                </article>
+            </div>
+        </section>
+
+        {% block content %}{% endblock %}
+
+        <footer class="site-footer">
+            <span>Gestores Field Control</span>
+            <span>Seguimiento territorial, geomarcas y visualizacion operativa.</span>
+        </footer>
+    </div>
+
+    {{ agents|json_script:"initial-agents" }}
+    {{ geomarks|json_script:"initial-geomarks" }}
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

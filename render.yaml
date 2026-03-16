@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: demo-gestores
+    env: python
+    plan: free
+    buildCommand: "bash build.sh"
+    startCommand: "gunicorn demo_gestores.wsgi:application"
+    envVars:
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: GOOGLE_MAPS_API_KEY
+        sync: false
